@@ -4,6 +4,17 @@ All notable changes to the "blogbuddy" extension will be documented in this file
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [0.3.1] - 2026-12-01
+
+### Added
+
+- **Follow links with `Cmd`-click** (`Ctrl`-click on Windows / Linux), as in VS Code's own editor. Web and email links open in the browser or mail app; a relative path opens beside the document — a `.md` in BB Editor, other files in VS Code, a folder in the Explorer (a path starting with `/` is looked up from the workspace first); a `#heading` link jumps to that heading in the document, by GitHub's anchors. Inline, reference, auto and bare links work, as do `<a href>` and linked badge images. Holding the key underlines links; a plain click still only places the caret. Other schemes (`command:` and the like) are not opened.
+- **Copy button on code blocks.** Each fenced code block has a faint `⧉` in its top-right corner; a click copies the code — without the fences, and without the quote marks or list indent around it — and shows `✓`. The caret stays where it was.
+
+### Changed
+
+- Links in rendered tables and in margin-note answers follow the same rule: `Cmd` / `Ctrl`-click opens them, a plain click no longer does.
+
 ## [0.3.0] - 2026-11-16
 
 ### Added
