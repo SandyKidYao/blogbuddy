@@ -14,7 +14,8 @@ import { bbMarkdownSyntax } from '../../src/utils/markdownSyntax';
 import { frontmatter, frontmatterText, fromPanel, writeFrontmatter } from './frontmatter';
 import { frontmatterPanel, getFrontmatter, onFrontmatterChange, updateFrontmatterPanel } from './frontmatter-panel';
 import { sourceLineNumbers } from './line-numbers';
-import { livePreview, setBaseUri } from './live-preview';
+import { followLinks } from './links';
+import { definitionsOf, livePreview, setBaseUri } from './live-preview';
 import { afterDocumentLoad, beforeDocumentLoad, handleNoteMessage, initNotes, notesExtension, openAskAtSelection, restoreNotes } from './notes';
 import { slashMenu } from './slash';
 import { DocumentSync } from './sync';
@@ -76,7 +77,8 @@ function createState(doc: string, version: number, editable: boolean): EditorSta
             markdown({ base: markdownLanguage, codeLanguages, extensions: bbMarkdownSyntax, addKeymap: true }),
             syntaxHighlighting(classHighlighter),
             frontmatter(),
-            livePreview(),
+            livePreview(post),
+            followLinks({ post, notice: showNotice, links: state => definitionsOf(state).links }),
             notesExtension(),
             sync.extension(version),
             history(),

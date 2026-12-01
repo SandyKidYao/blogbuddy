@@ -2,12 +2,14 @@ import * as vscode from 'vscode';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { ConfigService } from './ConfigService';
+import { linkTarget } from '../utils/markdownLinks';
 import { changesFromEdits, editsFromChanges, SyncLog, textOf, type RangeEdit } from './textSync';
 import type {
     HostMessage,
     WebviewFileUploadMessage,
     WebviewMessage,
     WebviewNoteAskMessage,
+    WebviewOpenLinkMessage,
     WebviewPushMessage,
 } from './webviewProtocol';
 
@@ -185,6 +187,12 @@ export class WebviewBridge implements vscode.Disposable {
             case 'toggle-layout-mode':
                 this.options.onToggleLayoutMode?.();
                 break;
+            case 'open-link':
+                await this.handleOpenLink(msg);
+                break;
+            case 'copy-text':
+                if (typeof msg.text === 'string') { await vscode.env.clipboard.writeText(msg.text); }
+                break;
             case 'selection':
                 if (Number.isSafeInteger(msg.from) && Number.isSafeInteger(msg.to)) {
                     // Offsets in the webview's text; the mirror may trail it by a keystroke, which a count can bear.
@@ -223,6 +231,53 @@ export class WebviewBridge implements vscode.Disposable {
         } finally {
             this.noteRuns.delete(id);
         }
+    }
+
+    /**
+     * Follow a link the writer Cmd/Ctrl-clicked: web pages and email go to the
+     * system; a path opens in VS Code, relative to the document (Markdown in
+     * BB Editor, a folder in the Explorer). Other schemes are not handed on.
+     */
+    private async handleOpenLink(msg: WebviewOpenLinkMessage): Promise<void> {
+        if (typeof msg.href !== 'string') { return; }
+        const target = linkTarget(msg.href);
+        if (target.kind === 'external') {
+            await vscode.env.openExternal(vscode.Uri.parse(target.url, true));
+            return;
+        }
+        if (target.kind !== 'file') {
+            // Headings are found in the webview; anything here is a scheme not handed on.
+            this.post({ type: 'notice', message: vscode.l10n.t("BB Editor doesn't open {0} links.", target.kind === 'unsupported' && target.scheme ? `${target.scheme}:` : msg.href) });
+            return;
+        }
+        const candidates: vscode.Uri[] = [];
+        if (target.uri) {
+            candidates.push(vscode.Uri.parse(target.uri, true));
+        } else if (target.path) {
+            const docDir = this.filePath ? path.dirname(this.filePath) : undefined;
+            const root = vscode.workspace.getWorkspaceFolder(this.document.uri)?.uri;
+            // "/x" reads as the site's root on most blogs: the workspace first, then the disk.
+            if (target.path.startsWith('/') && root) { candidates.push(vscode.Uri.joinPath(root, target.path)); }
+            if (path.isAbsolute(target.path)) { candidates.push(vscode.Uri.file(target.path)); }
+            else if (docDir) { candidates.push(vscode.Uri.file(path.resolve(docDir, target.path))); }
+            else {
+                this.post({ type: 'notice', message: vscode.l10n.t('Save the document before following relative links.') });
+                return;
+            }
+        }
+        for (const uri of candidates) {
+            let stat: vscode.FileStat;
+            try { stat = await vscode.workspace.fs.stat(uri); } catch { continue; }
+            if (stat.type & vscode.FileType.Directory) {
+                await vscode.commands.executeCommand('revealInExplorer', uri);
+            } else if (/\.md$/i.test(uri.path)) {
+                await vscode.commands.executeCommand('vscode.openWith', uri, 'blogbuddy.editor');
+            } else {
+                await vscode.commands.executeCommand('vscode.open', uri);
+            }
+            return;
+        }
+        this.post({ type: 'notice', message: vscode.l10n.t("Can't find {0}.", target.path ?? target.uri ?? msg.href) });
     }
 
     private async resolveAssetDir(docDir: string): Promise<string> {

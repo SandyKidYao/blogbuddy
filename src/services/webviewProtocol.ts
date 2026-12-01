@@ -86,6 +86,18 @@ export interface WebviewToggleLayoutModeMessage {
     type: 'toggle-layout-mode';
 }
 
+/** Cmd/Ctrl-click on a link that leaves the document; `href` as written in it. */
+export interface WebviewOpenLinkMessage {
+    type: 'open-link';
+    href: string;
+}
+
+/** Put text on the clipboard (a code block's copy button). */
+export interface WebviewCopyTextMessage {
+    type: 'copy-text';
+    text: string;
+}
+
 export type WebviewMessage =
     | WebviewReadyMessage
     | WebviewPushMessage
@@ -96,7 +108,9 @@ export type WebviewMessage =
     | WebviewNotesSaveMessage
     | WebviewFileUploadMessage
     | WebviewToggleLayoutModeMessage
-    | WebviewSelectionMessage;
+    | WebviewSelectionMessage
+    | WebviewOpenLinkMessage
+    | WebviewCopyTextMessage;
 
 // ===== Extension Host → Webview =====
 

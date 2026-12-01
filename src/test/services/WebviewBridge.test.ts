@@ -216,4 +216,39 @@ suite('WebviewBridge document sync', () => {
         assert.strictEqual(text(), 'Paragraph unsaved\n');
         assert.ok(document.isDirty, 'asking a note does not save the document');
     });
+
+    test('a code block\'s copy reaches the clipboard', async () => {
+        await open('```\ncode\n```\n');
+        await receive({ type: 'copy-text', text: 'code' });
+        assert.strictEqual(await vscode.env.clipboard.readText(), 'code');
+    });
+
+    test('a relative link opens beside the document: Markdown in BB Editor, other files in VS Code', async () => {
+        await open('[next](sub/next%20post.md) [data](data.txt)\n');
+        await fs.mkdir(path.join(dir, 'sub'));
+        await fs.writeFile(path.join(dir, 'sub', 'next post.md'), '# Next\n');
+        await fs.writeFile(path.join(dir, 'data.txt'), 'data\n');
+        const activeTab = (): vscode.Tab | undefined => vscode.window.tabGroups.activeTabGroup.activeTab;
+
+        await receive({ type: 'open-link', href: 'sub/next%20post.md#part' });
+        const md = activeTab()?.input;
+        assert.ok(md instanceof vscode.TabInputCustom, 'opened in a custom editor');
+        assert.strictEqual(md.viewType, 'blogbuddy.editor');
+        assert.strictEqual(md.uri.fsPath, path.join(dir, 'sub', 'next post.md'));
+
+        await receive({ type: 'open-link', href: './data.txt' });
+        const txt = activeTab()?.input;
+        assert.ok(txt instanceof vscode.TabInputText);
+        assert.strictEqual(txt.uri.fsPath, path.join(dir, 'data.txt'));
+    });
+
+    test('a missing file or a scheme BB does not hand on is a notice, not an action', async () => {
+        await open('text\n');
+        await receive({ type: 'open-link', href: 'gone.md' });
+        await receive({ type: 'open-link', href: 'command:workbench.action.quit' });
+        const notices = messages.flatMap(m => m.type === 'notice' ? [m.message] : []);
+        assert.strictEqual(notices.length, 2);
+        assert.ok(notices[0].includes('gone.md'));
+        assert.ok(notices[1].includes('command:'));
+    });
 });

@@ -51,6 +51,7 @@ media/webview/         # Webview frontend (browser, bundled separately) — Code
 ├── notes-view.ts         # Margin notes: summary line / card, gutters, ask box (engine-agnostic)
 ├── notes-model.ts        # Margin-note types
 ├── md-render.ts          # Markdown → DOM for tables, answers and proposed blocks
+├── links.ts              # Cmd/Ctrl-click follows links (#heading here, the rest via the host)
 ├── commands.ts / slash.ts / upload.ts / line-numbers.ts / code-languages.ts
 ├── styles.css            # Layout, frontmatter, notes, notices
 └── editor.css            # The editor's typography
@@ -89,6 +90,9 @@ Webview (browser)              Extension Host (Node.js)
     │── selection (offsets) ───────→ │ → EditorStatus → status bar (counts come from the TextDocument)
     │── file-upload (base64) ──────→ │ → fs.writeFile() → relative path
     │← file-uploaded ──────────────│
+    │                                │
+    │── open-link (href) ──────────→ │ → openExternal / openWith BB / vscode.open
+    │── copy-text ─────────────────→ │ → env.clipboard
 ```
 
 **Key patterns**:

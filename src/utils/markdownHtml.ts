@@ -59,6 +59,11 @@ export function colorSource(tag: HtmlTag): { scheme: 'dark' | 'light'; src: stri
     return { scheme: scheme.toLowerCase() as 'dark' | 'light', src: srcset.trim().split(',')[0].trim().split(/\s+/)[0] };
 }
 
+/** An <a> tag's href, as written; empty when it has none. */
+export function linkHref(tag: string): string {
+    return attr(tag, 'href') ?? '';
+}
+
 /** Inline HTML shown as what it means: tag → [element in rendered Markdown, class in the editor]. */
 export const INLINE_TAGS: ReadonlyMap<string, readonly [string, string]> = new Map([
     ['b', ['strong', 'md-strong']], ['strong', ['strong', 'md-strong']], ['i', ['em', 'md-em']], ['em', ['em', 'md-em']],

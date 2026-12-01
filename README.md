@@ -90,6 +90,7 @@ An editor for `.md` files, built on [CodeMirror 6](https://codemirror.net). What
 - **Frontmatter head** — the file's own `---` fences, with `title` · `date` · `tags` · `categories` · `author` · `slug` · `draft` · `description` edited in place; raw YAML one click away
 - **Source line numbers** — the file's line numbers beside the text
 - **Code highlighting** — by the language named after the fence (JS/TS, Python, Go, Rust, Java, C/C++, SQL, YAML, JSON, HTML/CSS, Shell, Diff, TOML …); colours follow VS Code's light / dark theme
+- **Links and code blocks** — `Cmd`-click (`Ctrl`-click on Windows / Linux) follows a link: web pages open in the browser, a relative `.md` in BB Editor, other files in VS Code, and `#heading` jumps within the document. A plain click only places the caret. Each fenced code block has a `⧉` button in its corner that copies its code
 - **Find (`Cmd+F`)** — across the whole document
 - **IME-safe** — CJK composition reaches the document only once it is committed
 - **Arrow ligatures** — `->` → `→`, `=>` → `⇒` outside code and IME

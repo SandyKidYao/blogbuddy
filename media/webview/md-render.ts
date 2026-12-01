@@ -3,9 +3,11 @@ import type { SyntaxNode } from '@lezer/common';
 import type { MarkdownParser } from '@lezer/markdown';
 import katex from 'katex';
 import { imgAttrs, INLINE_TAGS, pairedTag, parseTag, readHtmlBlock } from '../../src/utils/markdownHtml';
+import { bareUrl } from '../../src/utils/markdownLinks';
 import {
     bbMarkdownSyntax, type Definitions, documentDefinitions, mathSource, normalizeLabel, referenceLabel, unbracket,
 } from '../../src/utils/markdownSyntax';
+import { followHint } from './links';
 
 /**
  * Markdown → DOM, on the same Lezer parser the editor uses. For things shown
@@ -128,7 +130,8 @@ export function renderMarkdown(markdown: string, resolve: UrlResolver = url => u
                 const url = node.getChild('URL');
                 const href = url ? unbracket(slice(url.from, url.to)) : lookup(node);
                 const link = el('a', parent);
-                if (href) { link.href = resolve(href); }
+                // As written: links are followed by the host (links.ts), not resolved here.
+                if (href) { link.setAttribute('href', href); link.title = followHint(); }
                 inline(node, link, marks[0]?.to ?? node.from, marks[1]?.from ?? node.to);
                 return;
             }
@@ -157,7 +160,8 @@ export function renderMarkdown(markdown: string, resolve: UrlResolver = url => u
             case 'Autolink': case 'URL': {
                 const value = slice(node.from, node.to).replace(/^<|>$/g, '');
                 const link = el('a', parent);
-                link.href = /^[\w.+-]+@[\w-]+\./.test(value) ? `mailto:${value}` : value;
+                link.setAttribute('href', bareUrl(value));
+                link.title = followHint();
                 link.textContent = value;
                 return;
             }

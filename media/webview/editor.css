@@ -50,6 +50,8 @@
     font-size: 0.9em;
 }
 #editor .md-link { color: var(--vscode-textLink-foreground, #4fc1ff); }
+/* Cmd / Ctrl held: links show they can be followed. */
+body.bb-follow #editor :is(.md-link, a[href]) { cursor: pointer; text-decoration: underline; }
 #editor .md-html, .bb-html { font: 0.85em var(--vscode-editor-font-family, ui-monospace, monospace); color: var(--vscode-descriptionForeground, #888); opacity: 0.75; }
 .bb-html { white-space: pre-wrap; }
 
@@ -116,6 +118,17 @@ body:not(.vscode-light):not(.vscode-high-contrast-light) .bb-light-only { displa
 #editor .cm-line.md-fence-close { border-radius: 0 0 4px 4px; padding-bottom: 6px; }
 #editor .cm-line.md-fence.is-quiet { font-size: 11px; line-height: 1.6; color: var(--vscode-descriptionForeground, #888); opacity: 0.7; }
 #editor .md-code-info { color: var(--vscode-descriptionForeground, #888); }
+/* Copy button: a faint sign in the block's top-right corner, out of the text's flow. */
+#editor .cm-line.md-fence-open { position: relative; }
+#editor .md-copy {
+    position: absolute; top: 4px; right: 6px;
+    padding: 0 5px; border: 0; border-radius: 3px;
+    font: 13px/1.5 var(--vscode-font-family, system-ui, sans-serif);
+    color: var(--vscode-descriptionForeground, #888); background: transparent;
+    opacity: 0.45; cursor: pointer;
+}
+#editor .md-copy:hover { opacity: 1; background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.2)); }
+#editor .md-copy.is-done { opacity: 1; color: var(--vscode-testing-iconPassed, #3fb950); }
 #editor .cm-line.md-table-src { font-family: var(--vscode-editor-font-family, ui-monospace, monospace); font-size: 13px; }
 
 #editor .md-img { display: block; max-width: 100%; margin: 4px 0; border-radius: 4px; }

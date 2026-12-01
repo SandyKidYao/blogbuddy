@@ -111,5 +111,14 @@
   "The document can't be written right now (read-only or in use). Will keep retrying.": "文档暂时无法写入（只读或被占用），稍后会继续重试。",
   "Upload timed out. Please try again.": "上传超时，请重试。",
   "Upload failed: {0}": "上传失败：{0}",
-  "please try again": "请重试"
+  "please try again": "请重试",
+
+  "Follow link (⌘ + click)": "打开链接（⌘ + 点击）",
+  "Follow link (Ctrl + click)": "打开链接（Ctrl + 点击）",
+  "No heading matches #{0}.": "文档里没有与 #{0} 对应的标题。",
+  "BB Editor doesn't open {0} links.": "BB Editor 不打开 {0} 链接。",
+  "Save the document before following relative links.": "先保存文档，再打开相对路径的链接。",
+  "Can't find {0}.": "找不到 {0}。",
+  "Copy code": "复制代码",
+  "Copied": "已复制"
 }

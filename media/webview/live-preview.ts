@@ -4,9 +4,12 @@ import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate
 import type { SyntaxNode, Tree } from '@lezer/common';
 import * as l10n from '@vscode/l10n';
 import { imgAttrs, INLINE_TAGS, pairedTag, parseTag, readHtmlBlock } from '../../src/utils/markdownHtml';
+import { fencedCodeText } from '../../src/utils/markdownLinks';
 import {
     type Definitions, documentDefinitions, mathSource, normalizeLabel, referenceLabel, unbracket,
 } from '../../src/utils/markdownSyntax';
+import type { WebviewMessage } from '../../src/services/webviewProtocol';
+import { followHint } from './links';
 import { renderMarkdown, renderTeX, themedImage } from './md-render';
 
 /**
@@ -16,7 +19,8 @@ import { renderMarkdown, renderTeX, themedImage } from './md-render';
  * images, footnotes, inline HTML such as <kbd>, TeX math). On the caret's
  * lines the marks come back, faint, so they can be edited directly. Tables
  * and display math render as blocks until the caret enters them.
- * Nothing here changes the document, except ticking a task box.
+ * Nothing here changes the document, except ticking a task box. A fenced
+ * code block carries a copy button in its first line's corner.
  */
 
 // ---- Where relative image paths point (the document's folder, as a webview URI) ----
@@ -140,6 +144,36 @@ class TeX extends WidgetType {
     ignoreEvent(): boolean { return true; }
 }
 
+/** A fenced block's copy button: its code (no fences) goes to the clipboard, through the host; the caret stays. */
+class CopyCode extends WidgetType {
+    constructor(readonly post: (message: WebviewMessage) => void) { super(); }
+    eq(other: CopyCode): boolean { return other.post === this.post; }
+    toDOM(view: EditorView): HTMLElement {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'md-copy';
+        button.tabIndex = -1;
+        const idle = (): void => { button.textContent = '⧉'; button.title = l10n.t('Copy code'); button.classList.remove('is-done'); };
+        idle();
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        button.addEventListener('mousedown', event => {
+            event.preventDefault();
+            event.stopPropagation();
+            let node: SyntaxNode | null = syntaxTree(view.state).resolveInner(view.posAtDOM(button), 1);
+            while (node && node.name !== 'FencedCode') { node = node.parent; }
+            if (!node) { return; }
+            this.post({ type: 'copy-text', text: fencedCodeText(node, (from, to) => view.state.sliceDoc(from, to)) });
+            button.textContent = '✓';
+            button.title = l10n.t('Copied');
+            button.classList.add('is-done');
+            clearTimeout(timer);
+            timer = setTimeout(idle, 1500);
+        });
+        return button;
+    }
+    ignoreEvent(): boolean { return true; }
+}
+
 /** A rendered table standing in for its source; clicking it puts the caret inside. */
 class Table extends WidgetType {
     constructor(readonly source: string, readonly base: string, readonly defs: DocDefinitions) { super(); }
@@ -185,7 +219,7 @@ function inCode(node: SyntaxNode | null): boolean {
 
 // ---- Inline and line decorations (viewport only) ----
 
-function build(view: EditorView): DecorationSet {
+function build(view: EditorView, post: (message: WebviewMessage) => void): DecorationSet {
     const { state } = view;
     const doc = state.doc;
     const active = activeLines(state);
@@ -212,6 +246,7 @@ function build(view: EditorView): DecorationSet {
         }
     };
     const read = (from: number, to: number): string => doc.sliceString(from, to);
+    const link = Decoration.mark({ class: 'md-link', attributes: { title: followHint() } });
     // Read from the whole tree only when something on screen refers to it.
     const linkRef = (node: SyntaxNode): string | undefined => definitionsOf(state).links.get(referenceLabel(node, read));
     const footnote = (label: string): string | undefined => definitionsOf(state).notes.get(normalizeLabel(label));
@@ -279,13 +314,14 @@ function build(view: EditorView): DecorationSet {
                         }
                         const info = n.node.getChild('CodeInfo');
                         if (info) { add(info.from, info.to, markCls('md-code-info')); }
+                        items.push(Decoration.widget({ widget: new CopyCode(post), side: -1 }).range(open.from));
                         return false;
                     }
                     case 'CodeBlock': lines(n.from, n.to, 'md-codeblock md-codeblock-indented'); return false;
                     case 'Link': {
                         const marks = n.node.getChildren('LinkMark');
                         if (marks.length >= 2) {
-                            add(marks[0].to, marks[1].from, markCls('md-link'));
+                            add(marks[0].to, marks[1].from, link);
                             if (live(n.from)) { conceal(marks[0].from, marks[0].to); conceal(marks[1].from, n.to); }
                             else { add(marks[0].from, marks[0].to, markCls('md-mk')); add(marks[1].from, n.to, markCls('md-mk')); }
                         }
@@ -293,11 +329,11 @@ function build(view: EditorView): DecorationSet {
                     }
                     case 'LinkMark': case 'URL': case 'LinkTitle': case 'LinkLabel':
                         if (name === 'URL' && !['Link', 'Image', 'LinkReference', 'Autolink'].includes(n.node.parent?.name ?? '')) {
-                            add(n.from, n.to, markCls('md-link'));   // a bare URL (GFM autolink)
+                            add(n.from, n.to, link);   // a bare URL (GFM autolink)
                         }
                         return;
                     case 'Autolink': {
-                        add(n.from + 1, n.to - 1, markCls('md-link'));
+                        add(n.from + 1, n.to - 1, link);
                         if (live(n.from)) { add(n.from, n.from + 1, hide); add(n.to - 1, n.to, hide); }
                         else { add(n.from, n.from + 1, markCls('md-mk')); add(n.to - 1, n.to, markCls('md-mk')); }
                         return false;
@@ -386,7 +422,7 @@ function build(view: EditorView): DecorationSet {
                         } else if (tag && pair) {
                             // <kbd>…</kbd> and the like: the tags step back like Markdown's marks.
                             const cls = INLINE_TAGS.get(tag.name)?.[1];
-                            if (!tag.close && cls) { add(n.to, pair.from, markCls(cls)); }
+                            if (!tag.close && cls) { add(n.to, pair.from, cls === 'md-link' ? link : markCls(cls)); }
                             marker(n.from, n.to);
                         } else {
                             add(n.from, n.to, markCls('md-html'));
@@ -416,14 +452,14 @@ function build(view: EditorView): DecorationSet {
     return Decoration.set(items, true);
 }
 
-const livePlugin = ViewPlugin.fromClass(class {
+const livePlugin = (post: (message: WebviewMessage) => void): Extension => ViewPlugin.fromClass(class {
     decorations: DecorationSet;
-    constructor(view: EditorView) { this.decorations = build(view); }
+    constructor(view: EditorView) { this.decorations = build(view, post); }
     update(update: ViewUpdate): void {
         if (update.docChanged || update.viewportChanged || update.selectionSet || update.focusChanged
             || syntaxTree(update.startState) !== syntaxTree(update.state)
             || update.startState.field(baseUriField, false) !== update.state.field(baseUriField, false)) {
-            this.decorations = build(update.view);
+            this.decorations = build(update.view, post);
         }
     }
 }, { decorations: plugin => plugin.decorations });
@@ -461,6 +497,7 @@ const blockField = StateField.define<DecorationSet>({
     provide: field => EditorView.decorations.from(field),
 });
 
-export function livePreview(): Extension {
-    return [baseUriField, livePlugin, blockField];
+/** `post` carries a code block's copy to the host's clipboard. */
+export function livePreview(post: (message: WebviewMessage) => void): Extension {
+    return [baseUriField, livePlugin(post), blockField];
 }

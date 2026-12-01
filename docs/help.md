@@ -137,6 +137,7 @@ A WYSIWYG Markdown editor built into the extension. Open it from the Explorer co
 ### Core editing
 
 - **WYSIWYG with full GFM** — tables, strikethrough, task lists, autolinks, blockquotes, code blocks
+- **Links and code blocks** — `Cmd`-click (`Ctrl`-click on Windows / Linux) follows a link: web pages open in the browser, a relative `.md` in BB Editor, other files in VS Code, and `#heading` jumps within the document. A plain click only places the caret. Each fenced code block has a `⧉` button in its corner that copies its code
 - **Slash menu (`/`)** — block types
 - **Asset paste** — paste or drag-drop files; saved to the document directory or to `blogbuddy.assetDir`, inserted as relative paths
 - **Prism syntax highlighting** — 20+ languages; palette tracks VS Code light / dark / high-contrast themes
