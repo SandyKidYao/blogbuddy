@@ -4,6 +4,14 @@ All notable changes to the "blogbuddy" extension will be documented in this file
 
 Check [Keep a Changelog](http://keepachangelog.com/) for recommendations on how to structure this file.
 
+## [0.4.0] - 2026-12-14
+
+### Added
+
+- **Preview Markdown diffs.** Open a Markdown comparison in VS Code and click the BlogBuddy icon or press `Cmd+Shift+B` (`Ctrl+Shift+B` on Windows and Linux). The rendered preview opens in a separate, read-only tab and keeps the source comparison open.
+- **Compare with Git HEAD.** From BB Editor, compare the current document, including unsaved edits, with the last commit at the same path. The preview updates as you edit without saving the file.
+- **Review changes in context.** Read aligned paragraphs side by side or switch to a single column. Narrow windows start in single-column mode. Changes are highlighted down to individual words, with source shown for details such as changed link destinations. Use the arrows or `F7` and `Shift+F7` to move between changes.
+
 ## [0.3.1] - 2026-12-01
 
 ### Added
