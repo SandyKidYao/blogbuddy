@@ -45,16 +45,17 @@ async function main() {
 
 	// Webview bundle (Browser, IIFE)
 	const webviewCtx = await esbuild.context({
-		entryPoints: [
-			'media/webview/index.ts'
-		],
+		entryPoints: {
+			webview: 'media/webview/index.ts',
+			diff: 'media/webview/diff.ts',
+		},
 		bundle: true,
 		format: 'iife',
 		minify: production,
 		sourcemap: !production,
 		sourcesContent: false,
 		platform: 'browser',
-		outfile: 'dist/webview.js',
+		outdir: 'dist',
 		logLevel: 'silent',
 		plugins: [
 			esbuildProblemMatcherPlugin,

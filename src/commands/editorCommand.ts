@@ -6,13 +6,18 @@ import { NoteAssistant } from '../core/notes';
 import { ConfigService } from '../services/ConfigService';
 import { NoteStore } from '../services/NoteStore';
 import { editorStatus } from '../services/EditorStatus';
+import { DiffPreview } from './diffCommand';
 import type { LayoutMode } from '../services/webviewProtocol';
 
 const VIEW_TYPE = 'blogbuddy.editor';
 
 export function registerEditorCommand(context: vscode.ExtensionContext) {
     const provider = new BBEditorProvider(context);
+    const diff = new DiffPreview(context.extensionUri, webview => webviewHtml(webview, context.extensionUri, 'diff'));
     context.subscriptions.push(
+        diff,
+        vscode.commands.registerCommand('blogbuddy.openDiff', () => diff.open()),
+        vscode.commands.registerCommand('blogbuddy.compareWithHead', () => diff.compareWithHead()),
         vscode.window.registerCustomEditorProvider(VIEW_TYPE, provider, {
             webviewOptions: { retainContextWhenHidden: true },
             supportsMultipleEditorsPerDocument: false,
@@ -137,7 +142,7 @@ class BBEditorProvider implements vscode.CustomTextEditorProvider {
             disposables.forEach(d => d.dispose());
         });
 
-        panel.webview.html = this.html(panel.webview);
+        panel.webview.html = webviewHtml(panel.webview, this.context.extensionUri, this.layoutMode());
     }
 
     /** Swap the focused BB Editor for a text editor on the same document, in place. */
@@ -162,14 +167,15 @@ class BBEditorProvider implements vscode.CustomTextEditorProvider {
         await this.context.globalState.update(BBEditorProvider.EDITOR_MODE_KEY, next === 'editor');
         for (const editor of this.editors) { editor.bridge.post({ type: 'set-layout-mode', mode: next }); }
     }
+}
 
-    private html(webview: vscode.Webview): string {
-        const scriptUri = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'webview.js'));
-        const styleUri = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'webview.css'));
-        const nonce = getNonce();
-        // The webview reads its translations from this inert JSON before drawing anything.
-        const strings = JSON.stringify(vscode.l10n.bundle ?? {}).replace(/</g, '\\u003c');
-        return `<!DOCTYPE html>
+function webviewHtml(webview: vscode.Webview, extensionUri: vscode.Uri, mode: LayoutMode | 'diff'): string {
+    const scriptUri = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'dist', mode === 'diff' ? 'diff.js' : 'webview.js'));
+    const styleUri = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, 'dist', 'webview.css'));
+    const nonce = getNonce();
+    // The webview reads its translations from this inert JSON before drawing anything.
+    const strings = JSON.stringify(vscode.l10n.bundle ?? {}).replace(/</g, '\\u003c');
+    return `<!DOCTYPE html>
 <html lang="${vscode.env.language}">
 <head>
     <meta charset="UTF-8">
@@ -183,18 +189,18 @@ class BBEditorProvider implements vscode.CustomTextEditorProvider {
     <link href="${styleUri}" rel="stylesheet">
     <title>BB Editor</title>
 </head>
-<body class="bb-mode-${this.layoutMode()}">
+<body class="bb-mode-${mode}">
+    ${mode === 'diff' ? '<div id="diff"></div>' : `
     <button id="mode-toggle" class="bb-mode-toggle" type="button" aria-label="${attribute(vscode.l10n.t('Switch between Zen Mode and Editor Mode'))}">
         <span class="bb-mode-toggle__label bb-mode-toggle__label-zen">Z</span>
         <span class="bb-mode-toggle__label bb-mode-toggle__label-editor">E</span>
     </button>
     <div id="editor-layout"><div id="editor"></div></div>
-    <div id="status" class="bb-notice" role="status" aria-live="polite" hidden></div>
+    <div id="status" class="bb-notice" role="status" aria-live="polite" hidden></div>`}
     <script id="bb-l10n" type="application/json">${strings}</script>
     <script id="editor-script" nonce="${nonce}" src="${scriptUri}"></script>
 </body>
 </html>`;
-    }
 }
 
 /** Text safe inside a double-quoted HTML attribute. */

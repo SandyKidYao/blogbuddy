@@ -7,6 +7,7 @@ import { bareUrl } from '../../src/utils/markdownLinks';
 import {
     bbMarkdownSyntax, type Definitions, documentDefinitions, mathSource, normalizeLabel, referenceLabel, unbracket,
 } from '../../src/utils/markdownSyntax';
+import type { TextSeg } from '../../src/core/blockDiff';
 import { followHint } from './links';
 
 /**
@@ -65,7 +66,10 @@ const parser = (markdownLanguage.parser as MarkdownParser).configure(bbMarkdownS
  * (a table, a proposed block), so `![x][logo]` and `[^1]` find definitions kept
  * at its end. The Markdown's own definitions come first.
  */
-export function renderMarkdown(markdown: string, resolve: UrlResolver = url => url, context?: Definitions): DocumentFragment {
+export function renderMarkdown(
+    markdown: string, resolve: UrlResolver = url => url, context?: Definitions,
+    onBlock?: (from: number, to: number, content: DocumentFragment) => void,
+): DocumentFragment {
     const tree = parser.parse(markdown);
     const slice = (from: number, to: number): string => markdown.slice(from, to);
     const out = document.createDocumentFragment();
@@ -295,7 +299,16 @@ export function renderMarkdown(markdown: string, resolve: UrlResolver = url => u
         }
     };
 
-    children(tree.topNode, out);
+    if (onBlock) {
+        // Keep the whole tree's definitions and parse context when comparing blocks.
+        for (let node = tree.topNode.firstChild; node; node = node.nextSibling) {
+            const content = document.createDocumentFragment();
+            block(node, content);
+            onBlock(node.from, node.to, content);
+        }
+    } else {
+        children(tree.topNode, out);
+    }
     return out;
 }
 
@@ -304,4 +317,36 @@ function trimText(element: HTMLElement): void {
     const first = element.firstChild, last = element.lastChild;
     if (first instanceof Text) { first.data = first.data.replace(/^\s+/, ''); }
     if (last instanceof Text) { last.data = last.data.replace(/\s+$/, ''); }
+}
+
+/** Mark changed words in the rendered text, preserving nested Markdown elements. */
+export function highlightChanges(root: HTMLElement, segments: TextSeg[], side: '+' | '-'): void {
+    const ranges: Array<[number, number]> = [];
+    let offset = 0;
+    for (const seg of segments) {
+        if (seg.t === side) { ranges.push([offset, offset + seg.s.length]); }
+        if (seg.t === '=' || seg.t === side) { offset += seg.s.length; }
+    }
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const texts: Array<{ node: Text; start: number }> = [];
+    let length = 0;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        texts.push({ node: node as Text, start: length });
+        length += (node as Text).data.length;
+    }
+    if (length !== offset) { return; }   // rendered text differs from what was compared: leave it unmarked
+    for (let t = texts.length - 1; t >= 0; t--) {
+        const { node, start } = texts[t], end = start + node.data.length;
+        for (let r = ranges.length - 1; r >= 0; r--) {
+            const from = Math.max(ranges[r][0], start), to = Math.min(ranges[r][1], end);
+            if (from >= to) { continue; }
+            if (node.parentElement?.closest('.bb-math')) { break; }
+            node.splitText(to - start);
+            const added = node.splitText(from - start);
+            const span = document.createElement('span');
+            span.className = side === '+' ? 'bb-ins' : 'bb-del';
+            added.replaceWith(span);
+            span.append(added);
+        }
+    }
 }

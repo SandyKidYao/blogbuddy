@@ -1,5 +1,7 @@
 {
   "command.openEditor": "BlogBuddy: Open BB Editor",
+  "command.openDiff": "BlogBuddy: Preview Markdown Diff",
+  "command.compareWithHead": "BlogBuddy: Compare with Git HEAD",
   "command.openSource": "BlogBuddy: Reopen as Markdown Source",
   "config.agent": "Which installed agent CLI answers margin notes.",
   "config.agent.auto": "The first one installed (Claude Code, then Codex)",

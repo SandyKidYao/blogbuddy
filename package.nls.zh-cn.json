@@ -1,5 +1,7 @@
 {
   "command.openEditor": "BlogBuddy：用 BB Editor 打开",
+  "command.openDiff": "BlogBuddy：预览 Markdown 差异",
+  "command.compareWithHead": "BlogBuddy：与 Git HEAD 比较",
   "command.openSource": "BlogBuddy：以 Markdown 源码重新打开",
   "config.agent": "旁注由哪个已安装的 Agent 命令行工具回答。",
   "config.agent.auto": "使用已安装的第一个（先 Claude Code，后 Codex）",

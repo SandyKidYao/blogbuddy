@@ -9,7 +9,7 @@ import {
 import { NotesView, type NotesSurface } from './notes-view';
 import { blockIndexAt, blocksOf, headingText, parseBlocks, type MdBlock } from './blocks';
 import { definitionsOf, resolveUrl } from './live-preview';
-import { renderMarkdown } from './md-render';
+import { highlightChanges, renderMarkdown } from './md-render';
 
 /**
  * Margin notes in the editor (model: notes-model, UI: notes-view, block diff:
@@ -80,37 +80,6 @@ function normalize(note: Note, blocks: MdBlock[]): void {
 }
 
 // ---- What the notes show over the document ----
-
-/** Mark the text the rewrite adds, inside an already rendered block. */
-export function highlightInsertions(root: HTMLElement, before: string, after: string): void {
-    const ranges: Array<[number, number]> = [];
-    let offset = 0;
-    for (const seg of diffText(before, after)) {
-        if (seg.t === '+') { ranges.push([offset, offset + seg.s.length]); }
-        if (seg.t !== '-') { offset += seg.s.length; }
-    }
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    const texts: Array<{ node: Text; start: number }> = [];
-    let length = 0;
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-        texts.push({ node: node as Text, start: length });
-        length += (node as Text).data.length;
-    }
-    if (length !== after.length) { return; }   // rendered text differs from what was compared: leave it unmarked
-    for (let t = texts.length - 1; t >= 0; t--) {
-        const { node, start } = texts[t], end = start + node.data.length;
-        for (let r = ranges.length - 1; r >= 0; r--) {
-            const from = Math.max(ranges[r][0], start), to = Math.min(ranges[r][1], end);
-            if (from >= to) { continue; }
-            node.splitText(to - start);
-            const added = node.splitText(from - start);
-            const span = document.createElement('span');
-            span.className = 'bb-ins';
-            added.replaceWith(span);
-            span.append(added);
-        }
-    }
-}
 
 /** For a single rewritten block: how many characters go and how many come. */
 export function charCounts(before: string, after: string): { del: number; ins: number } {
@@ -241,7 +210,7 @@ function buildNote(note: Note, order: number, state: EditorState, blocks: MdBloc
                 const before = document.createElement('div');
                 // Read with the same definitions, so a footnote or reference is not a difference.
                 before.append(renderMarkdown(old.info.text, undefined, definitionsOf(state)));
-                highlightInsertions(box, before.textContent ?? '', box.textContent ?? '');
+                highlightChanges(box, diffText(before.textContent ?? '', box.textContent ?? ''), '+');
                 return box;
             });
             lineDecorations(state, old, 'bb-d bb-d-old', out);

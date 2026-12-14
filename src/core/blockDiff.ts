@@ -81,6 +81,72 @@ function tokens(text: string): string[] {
 
 const MAX_DIFF_CELLS = 4_000_000;
 
+/** A read-only comparison row. A missing side leaves a gap in that column. */
+export interface DiffRow {
+    original?: number;
+    modified?: number;
+}
+
+/**
+ * Align a whole document by exact Markdown blocks, pairing replacements in
+ * the gaps. The proposal aligner scores every pair by word similarity, which
+ * is too expensive at document scale. Bound the LCS table and fall back to
+ * ordered exact matches for very long documents.
+ */
+export function documentRows(before: string[], after: string[]): DiffRow[] {
+    const rows: DiffRow[] = [];
+    let i = 0, j = 0;
+    const pair = (end: number, next: number): void => {
+        while (i < end || j < next) {
+            const row: DiffRow = {};
+            if (i < end) { row.original = i++; }
+            if (j < next) { row.modified = j++; }
+            rows.push(row);
+        }
+    };
+    const match = (): void => { rows.push({ original: i++, modified: j++ }); };
+    const gap = (end: number, next: number): void => {
+        // An inserted paragraph next to an edit should not push the edit out
+        // of alignment. Only score short, uneven runs between exact matches.
+        const a = i, b = j, n = end - a, m = next - b;
+        if (n && m && n !== m && n * m <= 64) {
+            const sample = (sig: string): BlockInfo => ({ type: 'block', text: sig.slice(0, 160), sig });
+            const partners = align(before.slice(a, end).map(sample), after.slice(b, next).map(sample));
+            partners.forEach((y, x) => {
+                if (y >= 0) { pair(a + x, b + y); match(); }
+            });
+        }
+        pair(end, next);
+    };
+    while (i < before.length && j < after.length && before[i] === after[j]) { match(); }
+    let end = before.length, next = after.length;
+    while (end > i && next > j && before[end - 1] === after[next - 1]) { end--; next--; }
+    if (i < end && j < next) {
+        if ((end - i + 1) * (next - j + 1) <= MAX_DIFF_CELLS) {
+            const a = i, b = j;
+            const partners = lcs(end - a, next - b, (x, y) => before[a + x] === after[b + y]);
+            partners.forEach((y, x) => {
+                if (y >= 0) { gap(a + x, b + y); match(); }
+            });
+        } else {
+            const positions = new Map<string, number[]>();
+            for (let y = next - 1; y >= j; y--) {
+                const key = after[y];
+                if (!positions.has(key)) { positions.set(key, []); }
+                positions.get(key)!.push(y);
+            }
+            for (let x = i; x < end; x++) {
+                const candidates = positions.get(before[x]);
+                while (candidates?.length && candidates[candidates.length - 1] < j) { candidates.pop(); }
+                if (candidates?.length) { gap(x, candidates.pop()!); match(); }
+            }
+        }
+    }
+    gap(end, next);
+    while (i < before.length) { match(); }
+    return rows;
+}
+
 /** Token diff of two strings, with one-character islands between changes folded into the change. */
 export function diffText(a: string, b: string): TextSeg[] {
     if (a === b) { return a ? [{ t: '=', s: a }] : []; }

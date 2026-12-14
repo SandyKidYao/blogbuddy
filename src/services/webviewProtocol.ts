@@ -200,3 +200,16 @@ export type HostMessage =
     | HostFileUploadedMessage
     | HostFileUploadErrorMessage
     | HostSetLayoutModeMessage;
+
+/** The read-only preview has no edit channel. It requests both sides on ready. */
+export interface DiffSide {
+    name: string;
+    text: string;
+    baseUri?: string;
+}
+
+export interface DiffMessage {
+    type: 'diff';
+    original: DiffSide;
+    modified: DiffSide;
+}

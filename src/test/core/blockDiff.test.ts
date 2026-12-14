@@ -1,5 +1,5 @@
 import * as assert from 'assert';
-import { BlockInfo, buildSequence, changeItems, changeRatio, diffText, locate, SeqItem } from '../../core/blockDiff';
+import { BlockInfo, buildSequence, changeItems, changeRatio, diffText, documentRows, locate, SeqItem } from '../../core/blockDiff';
 
 const p = (text: string, type = 'paragraph'): BlockInfo => ({ type, text, sig: text });
 const kinds = (seq: SeqItem[]): string => seq.map(item => item.kind).join(' ');
@@ -126,5 +126,39 @@ suite('blockDiff', () => {
     test('formatting-only changes count as a modification', () => {
         const bold: BlockInfo = { type: 'paragraph', text: A.text, sig: `strong:${A.text}` };
         assert.strictEqual(kinds(buildSequence([A], [bold])), 'mod');
+    });
+});
+
+suite('Read-only document comparison', () => {
+    test('an insertion next to a rewritten paragraph leaves the rewrite aligned', () => {
+        const original = ['Write for ten minutes.'];
+        const modified = ['Introduction', 'Write for twenty minutes.'];
+        assert.deepStrictEqual(documentRows(original, modified), [{ modified: 0 }, { original: 0, modified: 1 }]);
+        assert.deepStrictEqual(documentRows(modified, original), [{ original: 0 }, { original: 1, modified: 0 }]);
+    });
+
+    test('pairs rewrites, preserving the surrounding paragraphs and gaps', () => {
+        assert.deepStrictEqual(documentRows(['start', 'a', 'b', 'same', 'end'], ['start', 'c', 'same', 'new', 'end']), [
+            { original: 0, modified: 0 }, { original: 1, modified: 1 }, { original: 2 },
+            { original: 3, modified: 2 }, { modified: 3 }, { original: 4, modified: 4 },
+        ]);
+    });
+
+    test('handles empty documents and repeated blocks', () => {
+        assert.deepStrictEqual(documentRows([], []), []);
+        assert.deepStrictEqual(documentRows(['a'], []), [{ original: 0 }]);
+        assert.deepStrictEqual(documentRows([], ['a']), [{ modified: 0 }]);
+        assert.deepStrictEqual(documentRows(['a', 'a'], ['a', 'b', 'a']), [
+            { original: 0, modified: 0 }, { modified: 1 }, { original: 1, modified: 2 },
+        ]);
+    });
+
+    test('large comparisons retain every block on each side exactly once in order', () => {
+        const before = Array.from({ length: 5000 }, (_, i) => String(i % 700));
+        const after = ['intro', ...before.slice(0, 3000), 'new', ...before.slice(3001), 'end'];
+        const rows = documentRows(before, after);
+        assert.deepStrictEqual(rows.flatMap(row => row.original ?? []), before.map((_, i) => i));
+        assert.deepStrictEqual(rows.flatMap(row => row.modified ?? []), after.map((_, i) => i));
+        assert.deepStrictEqual(rows[0], { modified: 0 });
     });
 });

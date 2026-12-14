@@ -43,16 +43,49 @@
         }
       },
       {
+        "command": "blogbuddy.compareWithHead",
+        "title": "%command.compareWithHead%",
+        "icon": "$(git-compare)"
+      },
+      {
+        "command": "blogbuddy.openDiff",
+        "title": "%command.openDiff%",
+        "icon": {
+          "light": "images/icon.png",
+          "dark": "images/icon.png"
+        }
+      },
+      {
         "command": "blogbuddy.openSource",
         "title": "%command.openSource%",
         "icon": "$(code)"
       }
     ],
     "menus": {
+      "commandPalette": [
+        {
+          "command": "blogbuddy.compareWithHead",
+          "when": "activeCustomEditorId == 'blogbuddy.editor' && resourceScheme == file"
+        },
+        {
+          "command": "blogbuddy.openDiff",
+          "when": "textCompareEditorActive && resourceExtname == .md"
+        }
+      ],
       "editor/title": [
         {
+          "command": "blogbuddy.compareWithHead",
+          "when": "activeCustomEditorId == 'blogbuddy.editor' && resourceScheme == file",
+          "group": "navigation@-9"
+        },
+        {
           "command": "blogbuddy.openEditor",
-          "when": "resourceExtname == .md && resourceScheme == file",
+          "when": "resourceExtname == .md && resourceScheme == file && !textCompareEditorActive",
+          "group": "navigation@-10"
+        },
+        {
+          "command": "blogbuddy.openDiff",
+          "when": "textCompareEditorActive && resourceExtname == .md",
           "group": "navigation@-10"
         },
         {
@@ -67,7 +100,13 @@
         "command": "blogbuddy.openEditor",
         "key": "ctrl+shift+b",
         "mac": "cmd+shift+b",
-        "when": "(filesExplorerFocus && resourceExtname == .md) || editorLangId == markdown"
+        "when": "(filesExplorerFocus && resourceExtname == .md) || (editorLangId == markdown && !textCompareEditorActive)"
+      },
+      {
+        "command": "blogbuddy.openDiff",
+        "key": "ctrl+shift+b",
+        "mac": "cmd+shift+b",
+        "when": "textCompareEditorActive && resourceExtname == .md && !filesExplorerFocus"
       },
       {
         "command": "blogbuddy.openSource",

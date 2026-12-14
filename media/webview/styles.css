@@ -611,3 +611,93 @@ body.bb-mode-zen.bb-typing .bb-note.is-strip.is-unread { opacity: 0.85; }
     .bb-ring { border-style: dotted; border-color: currentColor; }
     .bb-rail, .bb-note, .bb-inbox { transition: none; }
 }
+
+/* Read-only Markdown comparison. Each pair shares one grid row, even after images load. */
+#diff {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--vscode-editor-background);
+}
+.diff-toolbar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--bb-rule);
+    color: var(--bb-dim);
+    font-size: 12px;
+    gap: 4px;
+    white-space: nowrap;
+}
+.diff-original, .diff-modified {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding-left: 14px;
+}
+.diff-original { flex: 0 1 50%; }
+.diff-modified { flex: 1; }
+.diff-count { font-variant-numeric: tabular-nums; padding: 0 6px; }
+.diff-toolbar button {
+    border: none;
+    border-radius: 4px;
+    padding: 2px 7px;
+    background: transparent;
+    color: var(--bb-fg);
+    font: inherit;
+    line-height: 20px;
+    cursor: pointer;
+}
+.diff-toolbar button:not(:last-child) { font-size: 16px; }
+.diff-toolbar button:last-child { margin-left: 6px; background: var(--vscode-toolbar-hoverBackground, #8882); }
+.diff-toolbar button:enabled:hover { background: var(--vscode-list-hoverBackground, #8883); }
+.diff-toolbar button:disabled { opacity: 0.4; cursor: default; }
+.diff-toolbar button:focus-visible, .diff-content:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.diff-content {
+    overflow: auto;
+    flex: 1;
+    font-size: 15px;
+    line-height: 1.85;
+    padding: 18px 0 25vh;
+}
+.diff-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.diff-row > :last-child { border-left: 1px solid var(--bb-rule); }
+.diff-cell {
+    position: relative;
+    overflow-x: auto;
+    overflow-wrap: anywhere;
+    padding: 7px clamp(24px, 3vw, 48px);
+}
+.diff-gap { background: repeating-linear-gradient(135deg, transparent 0 5px, #8881 5px 6px); }
+.diff-cell.is-removed { --tone: var(--bb-del); }
+.diff-cell.is-added { --tone: var(--bb-add); }
+.diff-cell:is(.is-added, .is-removed) {
+    background: color-mix(in srgb, var(--tone) 10%, transparent);
+    box-shadow: inset 2px 0 color-mix(in srgb, var(--tone) 55%, transparent);
+}
+.diff-cell:is(.is-added, .is-removed)::before {
+    position: absolute;
+    left: 8px;
+    top: 9px;
+    font: 600 14px/1.6 var(--bb-mono);
+    color: var(--tone);
+}
+.diff-cell.is-removed::before { content: '−'; }
+.diff-cell.is-added::before { content: '+'; }
+.is-current .diff-cell { box-shadow: inset 3px 0 var(--tone); background: color-mix(in srgb, var(--tone) 15%, transparent); }
+.diff-cell .bb-del { text-decoration: none; color: inherit; }
+.diff-cell .bb-ins, .diff-cell .bb-del { background: color-mix(in srgb, var(--tone) 34%, transparent); }
+.diff-cell pre.diff-source, .diff-space {
+    white-space: pre-wrap;
+    font: 13px/1.65 var(--bb-mono);
+    color: var(--bb-dim);
+}
+.is-inline .diff-row { display: block; max-width: 820px; margin: 0 auto; }
+.is-inline .diff-row > :last-child { border: 0; }
+.is-inline :is(.diff-duplicate, .diff-gap, .diff-original) { display: none; }
+@media (max-width: 480px) {
+    .diff-toolbar { padding-inline: 4px; gap: 0; }
+    .diff-original { display: none; }
+    .diff-modified { padding-left: 4px; }
+    .diff-cell { padding-right: 10px; }
+}
